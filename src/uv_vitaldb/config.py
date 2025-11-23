@@ -90,57 +90,6 @@ ETCO2_SIGNAL_OPTIONS = [
     }
 ]
 
-# Señales de Anestesia (Orchestra - TCI = Target-Controlled Infusion)
-ANESTHESIA_SIGNALS = [
-    'Orchestra/PPF20_CE',   # Propofol concentración efectiva (µg/ml)
-    'Orchestra/RFTN20_CE',  # Remifentanil concentración efectiva (ng/ml)
-    'Orchestra/RFTN50_CE'   # Remifentanil concentración efectiva alternativa
-]
-
-# Configuración de señales de anestesia
-ANESTHESIA_CONFIGS = {
-    'Orchestra/PPF20_CE': {
-        'mean': 2.5, 
-        'sd': 1.0, 
-        'label': 'Propofol CE (µg/ml)', 
-        'range': [0, 6],
-        'color': '#3b82f6'  # Azul
-    },
-    'Orchestra/RFTN20_CE': {
-        'mean': 3.0, 
-        'sd': 1.5, 
-        'label': 'Remifentanil CE (ng/ml)', 
-        'range': [0, 8],
-        'color': '#8b5cf6'  # Púrpura
-    },
-    'Orchestra/RFTN50_CE': {
-        'mean': 3.0, 
-        'sd': 1.5, 
-        'label': 'Remifentanil CE (ng/ml)', 
-        'range': [0, 8],
-        'color': '#a855f7'  # Púrpura claro
-    }
-}
-
-# Opciones de señales de anestesia en orden de preferencia
-ANESTHESIA_SIGNAL_OPTIONS = [
-    {
-        'ppf': 'Orchestra/PPF20_CE',
-        'rftn': 'Orchestra/RFTN20_CE',
-        'name': 'Orchestra TCI (20)'
-    },
-    {
-        'ppf': 'Orchestra/PPF20_CE',
-        'rftn': 'Orchestra/RFTN50_CE',
-        'name': 'Orchestra TCI (50)'
-    },
-    {
-        'ppf': 'Orchestra/PPF20_CE',
-        'rftn': None,
-        'name': 'Solo Propofol'
-    }
-]
-
 # Colores
 COLORS = {
     'hr': '#667eea',

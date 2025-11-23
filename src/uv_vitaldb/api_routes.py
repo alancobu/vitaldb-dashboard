@@ -138,9 +138,9 @@ def get_vitals_full(case_id):
         # Primero cargar HR
         hr_data = get_signal_cached(case_id, [HR_SIGNAL], time_limit=time_limit)
         
-        # Luego intentar cargar presiones
-        pressure_data = None
-        selected_option = None
+        # Luego intentar cargar TODAS las presiones disponibles
+        all_signals = dict(hr_data['signals'])
+        available_pressure_sources = []
         
         for option in PRESSURE_SIGNAL_OPTIONS:
             try:
@@ -162,18 +162,16 @@ def get_vitals_full(case_id):
                             break
                 
                 if has_valid_data:
-                    pressure_data = temp_data
-                    selected_option = option
+                    # Agregar TODAS las señales de esta fuente de presión
+                    all_signals.update(temp_data['signals'])
+                    available_pressure_sources.append(option['sbp'])
                     logger.info(f"✓ Presión encontrada para caso {case_id}: {option['sbp']}")
-                    break
+                    # NO hacer break - continuar buscando más presiones
             except Exception as e:
                 logger.debug(f"Opción de presión no disponible: {str(e)}")
                 continue
         
-        # Combinar HR y presiones en un solo objeto
-        all_signals = dict(hr_data['signals'])
-        if pressure_data:
-            all_signals.update(pressure_data['signals'])
+        # Combinar HR y presiones en un solo objeto (ya está hecho arriba)
         
         return jsonify({
             'case_id': case_id,
@@ -181,7 +179,7 @@ def get_vitals_full(case_id):
                 'time': hr_data['time'],
                 'signals': all_signals
             },
-            'pressure_source': selected_option['sbp'] if selected_option else None,
+            'pressure_sources': available_pressure_sources,  # Lista de todas las presiones disponibles
             'time_limit': time_limit
         }), 200
         
@@ -281,52 +279,6 @@ def get_vitals_complete(case_id: int):
         return jsonify({'error': str(e)}), 500
 
 
-@api_bp.route('/anesthesia/case/<int:case_id>/full', methods=['GET'])
-def get_anesthesia_full(case_id: int):
-    """Obtiene datos completos de anestesia (Propofol y Remifentanil)"""
-    try:
-        from .data_loader import get_anesthesia_cached
-        from .config import ANESTHESIA_CONFIGS
-        
-        # Obtener time_limit del parámetro de query
-        time_limit = int(request.args.get('time_limit', TIME_LIMIT))
-        
-        anesthesia_data = get_anesthesia_cached(case_id, time_limit=time_limit)
-        
-        if anesthesia_data is None:
-            return jsonify({
-                'case_id': case_id,
-                'available': False,
-                'message': 'Señales de anestesia no disponibles'
-            }), 404
-        
-        # Preparar respuesta con todas las señales disponibles
-        response = {
-            'case_id': case_id,
-            'available': True,
-            'source': anesthesia_data['source'],
-            'signals': {}
-        }
-        
-        # Incluir todas las señales de anestesia disponibles
-        for signal_name, signal_data in anesthesia_data['signals'].items():
-            config = ANESTHESIA_CONFIGS.get(signal_name, {})
-            response['signals'][signal_name] = {
-                'time': signal_data['time'],
-                'values': signal_data['values'],
-                'stats': signal_data['stats'],
-                'label': config.get('label', signal_name),
-                'range': config.get('range', [0, 10]),
-                'color': config.get('color', '#3b82f6')
-            }
-        
-        return jsonify(response), 200
-        
-    except Exception as e:
-        logger.error(f"Error en get_anesthesia_full: {str(e)}")
-        return jsonify({'error': str(e)}), 500
-
-
 @api_bp.route('/eeg/spectrogram/<int:case_id>', methods=['GET'])
 def get_eeg_spectrogram(case_id: int):
     """
@@ -356,5 +308,39 @@ def get_eeg_spectrogram(case_id: int):
         
     except Exception as e:
         logger.error(f"Error en get_eeg_spectrogram: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+
+@api_bp.route('/orchestra/case/<int:case_id>/full', methods=['GET'])
+def get_orchestra_full(case_id: int):
+    """
+    Obtiene datos completos de Orchestra (TCI) para un caso.
+    - Propofol Ce (μg/ml)
+    - Remifentanil Ce (ng/ml)
+    Parámetro opcional: time_limit (segundos, defecto 700)
+    """
+    try:
+        from .data_loader import get_orchestra_cached
+        
+        # Obtener time_limit del parámetro de query
+        time_limit = int(request.args.get('time_limit', TIME_LIMIT))
+        
+        orchestra_data = get_orchestra_cached(case_id, time_limit=time_limit)
+        
+        if orchestra_data is None:
+            return jsonify({
+                'case_id': case_id,
+                'orchestra': None,
+                'message': 'Datos Orchestra no disponibles para este caso'
+            }), 200
+        
+        return jsonify({
+            'case_id': case_id,
+            'orchestra': orchestra_data,
+            'time_limit': time_limit
+        }), 200
+        
+    except Exception as e:
+        logger.error(f"Error en get_orchestra_full: {str(e)}")
         return jsonify({'error': str(e)}), 500
 

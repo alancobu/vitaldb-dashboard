@@ -174,6 +174,10 @@ def get_dashboard_html():
                 width: 100%;
                 height: 650px;
             }
+            .chart-orchestra {
+                width: 100%;
+                height: 500px;
+            }
             .loading { text-align: center; color: #999; padding: 20px; }
             .error { 
                 background: #ffebee;
@@ -187,9 +191,7 @@ def get_dashboard_html():
     </head>
     <body>
         <div class="container">
-            <div class="header">
-                <h1>Monitor de Vitales: HR, Presión y ETCO2</h1>
-            </div>
+            
             
             <div class="content">
                 <div class="error" id="error-msg"></div>
@@ -198,13 +200,7 @@ def get_dashboard_html():
                     <label>Caso:</label>
                     <input type="number" id="customCaseInput" min="1" placeholder="Ingresa número de caso" value="2">
                     <label>Tiempo (seg):</label>
-                    <select id="timeLimitSelect">
-                        <option value="300">300s</option>
-                        <option value="500">500s</option>
-                        <option value="700" selected>700s (Defecto)</option>
-                        <option value="1000">1000s</option>
-                        <option value="2000">2000s</option>
-                    </select>
+                    <input type="number" id="timeLimitInput" min="100" max="50000" step="100" placeholder="Tiempo en segundos" value="700" style="width: 120px;">
                     <button onclick="loadCustomCase()">Cargar</button>
                     <div class="spinner" id="loadingSpinner"></div>
                 </div>
@@ -236,6 +232,13 @@ def get_dashboard_html():
                         <div class="loading">Calculando espectrograma...</div>
                     </div>
                 </div>
+                
+                <div class="chart-container">
+                    <h3>💉 Concentraciones TCI (Target Controlled Infusion)</h3>
+                    <div class="chart-orchestra" id="chart-orchestra">
+                        <div class="loading">Cargando datos Orchestra...</div>
+                    </div>
+                </div>
             </div>
         </div>
         
@@ -255,7 +258,7 @@ def get_dashboard_html():
                 document.getElementById('loadingSpinner').classList.add('active');
                 
                 // Cargar vitales completos (HR + Presiones) con el timeLimit especificado
-                fetch(`/api/vitals/case/${caseId}/full?time_limit=${timeLimit}`)
+                fetch('/api/vitals/case/' + caseId + '/full?time_limit=' + timeLimit)
                     .then(r => r.json())
                     .then(vitalData => {
                         const signals = vitalData.data.signals;
@@ -283,55 +286,39 @@ def get_dashboard_html():
                             });
                             
                             const hrStats = hr.stats;
-                            statsHtml += `<div class="stat-item"><b>HR Mín:</b> <span>${formatStat(hrStats.min)} bpm</span></div>`;
-                            statsHtml += `<div class="stat-item"><b>HR Máx:</b> <span>${formatStat(hrStats.max)} bpm</span></div>`;
-                            statsHtml += `<div class="stat-item"><b>HR Prom:</b> <span>${formatStat(hrStats.mean)} bpm</span></div>`;
+                            statsHtml += '<div class="stat-item"><b>HR Mín:</b> <span>' + formatStat(hrStats.min) + ' bpm</span></div>';
+                            statsHtml += '<div class="stat-item"><b>HR Máx:</b> <span>' + formatStat(hrStats.max) + ' bpm</span></div>';
+                            statsHtml += '<div class="stat-item"><b>HR Prom:</b> <span>' + formatStat(hrStats.mean) + ' bpm</span></div>';
                         }
                         
-                        // Buscar presiones disponibles (cualquier fuente)
-                        let sbpSignal = null;
-                        let dbpSignal = null;
-                        let mbpSignal = null;
-                        
-                        // Opciones de presión en orden de preferencia
+                        // Buscar TODAS las presiones disponibles y mostrarlas
                         const pressureOptions = [
-                            { sbp: 'Solar8000/NIBP_SBP', dbp: 'Solar8000/NIBP_DBP', mbp: 'Solar8000/NIBP_MBP' },
-                            { sbp: 'Solar8000/ART_SBP', dbp: 'Solar8000/ART_DBP', mbp: 'Solar8000/ART_MBP' },
-                            { sbp: 'SNUADC/ART', dbp: 'Solar8000/ART_DBP', mbp: 'Solar8000/ART_MBP' },
-                            { sbp: 'EV1000/ART_MBP', dbp: null, mbp: 'EV1000/ART_MBP' }
+                            { name: 'NIBP', sbp: 'Solar8000/NIBP_SBP', dbp: 'Solar8000/NIBP_DBP', mbp: 'Solar8000/NIBP_MBP', color: '#ff6b6b' },
+                            { name: 'ART', sbp: 'Solar8000/ART_SBP', dbp: 'Solar8000/ART_DBP', mbp: 'Solar8000/ART_MBP', color: '#f59e0b' },
+                            { name: 'SNUADC', sbp: 'SNUADC/ART', dbp: 'Solar8000/ART_DBP', mbp: 'Solar8000/ART_MBP', color: '#10b981' },
+                            { name: 'EV1000', sbp: 'EV1000/ART_MBP', dbp: null, mbp: 'EV1000/ART_MBP', color: '#8b5cf6' }
                         ];
                         
-                        for (const option of pressureOptions) {
+                        // Iterar sobre TODAS las opciones de presión y graficar las disponibles
+                        pressureOptions.forEach(option => {
                             if (signals[option.sbp] && signals[option.sbp].stats.valid_points > 0) {
-                                sbpSignal = option.sbp;
-                                dbpSignal = option.dbp;
-                                mbpSignal = option.mbp;
-                                break;
-                            }
-                        }
-                        
-                        // Trace de presión (si existe)
-                        if (sbpSignal && signals[sbpSignal] && signals[sbpSignal].stats.valid_points > 0) {
-                            const sbp = signals[sbpSignal];
-                            const dbp = dbpSignal && signals[dbpSignal] ? signals[dbpSignal] : null;
-                            
-                            // Crear líneas verticales separadas para cada medición NUEVA (filtrar duplicados)
-                            if (!dbp || (dbp && dbp.stats.valid_points > 0)) {
+                                const sbp = signals[option.sbp];
+                                const dbp = option.dbp && signals[option.dbp] ? signals[option.dbp] : null;
+                                
+                                // Crear líneas verticales para esta fuente de presión
                                 let xLines = [];
                                 let yLines = [];
                                 let mbpX = [];
                                 let mbpY = [];
                                 
-                                // Variables para detectar cambios
                                 let lastSBP = null;
                                 let lastDBP = null;
-                                const hOffset = 3;  // Offset horizontal para los extremos
+                                const hOffset = 3;
                                 
                                 for (let i = 0; i < sbp.time.length; i++) {
                                     const t = sbp.time[i];
                                     const s = sbp.values[i];
                                     
-                                    // Obtener DBP si existe
                                     let d = null;
                                     if (dbp) {
                                         const dbpIdx = dbp.time.indexOf(t);
@@ -340,7 +327,6 @@ def get_dashboard_html():
                                         }
                                     }
                                     
-                                    // Solo graficar si la medición cambió
                                     if (lastSBP === null || s !== lastSBP || d !== lastDBP) {
                                         if (d !== null) {
                                             // Línea horizontal superior (SBP)
@@ -361,12 +347,11 @@ def get_dashboard_html():
                                             xLines.push(t + hOffset);
                                             yLines.push(d);
                                             
-                                            // Punto medio para el marcador
                                             const mid = (s + d) / 2;
                                             mbpX.push(t);
                                             mbpY.push(mid);
                                         } else {
-                                            // Solo SBP (sin DBP)
+                                            // Solo SBP
                                             xLines.push(t - hOffset);
                                             yLines.push(s);
                                             xLines.push(t + hOffset);
@@ -376,24 +361,23 @@ def get_dashboard_html():
                                             mbpY.push(s);
                                         }
                                         
-                                        xLines.push(null);  // Romper línea para siguiente medición
+                                        xLines.push(null);
                                         yLines.push(null);
                                         
-                                        // Actualizar últimos valores
                                         lastSBP = s;
                                         lastDBP = d;
                                     }
                                 }
                                 
-                                // Trace de líneas verticales de presión con horizontales
+                                // Agregar trace para esta fuente de presión
                                 if (xLines.length > 0) {
                                     traces.push({
                                         x: xLines,
                                         y: yLines,
                                         type: 'scatter',
                                         mode: 'lines',
-                                        name: 'Presión',
-                                        line: { color: '#ff6b6b', width: 2 },
+                                        name: 'Presión ' + option.name,
+                                        line: { color: option.color, width: 2 },
                                         yaxis: 'y2',
                                         hoverinfo: 'skip',
                                         showlegend: true
@@ -406,32 +390,30 @@ def get_dashboard_html():
                                             y: mbpY,
                                             type: 'scatter',
                                             mode: 'markers',
-                                            name: 'MBP (Media)',
+                                            name: 'MBP ' + option.name,
                                             marker: { 
-                                                color: '#ff6b6b',
+                                                color: option.color,
                                                 size: 6,
                                                 symbol: 'circle'
                                             },
                                             yaxis: 'y2',
-                                            hovertemplate: 'MBP: %{y:.1f} mmHg<br>Tiempo: %{x} s<extra></extra>'
+                                            hovertemplate: 'MBP ' + option.name + ': %{y:.1f} mmHg<extra></extra>'
                                         });
                                     }
-                                }
-                                
-                                hasPresure = true;
-                                const sbpStats = sbp.stats;
-                                const dbpStats = dbp ? dbp.stats : {};
-                                statsHtml += `<div class="stat-item"><b>SBP Mín:</b> <span>${formatStat(sbpStats.min)} mmHg</span></div>`;
-                                statsHtml += `<div class="stat-item"><b>SBP Máx:</b> <span>${formatStat(sbpStats.max)} mmHg</span></div>`;
-                                if (dbpStats.min !== undefined) {
-                                    statsHtml += `<div class="stat-item"><b>DBP Mín:</b> <span>${formatStat(dbpStats.min)} mmHg</span></div>`;
-                                    statsHtml += `<div class="stat-item"><b>DBP Máx:</b> <span>${formatStat(dbpStats.max)} mmHg</span></div>`;
+                                    
+                                    hasPresure = true;
+                                    const sbpStats = sbp.stats;
+                                    const dbpStats = dbp ? dbp.stats : {};
+                                    statsHtml += '<div class="stat-item"><b>' + option.name + ' SBP:</b> <span>' + formatStat(sbpStats.min) + '-' + formatStat(sbpStats.max) + ' mmHg</span></div>';
+                                    if (dbpStats.min !== undefined) {
+                                        statsHtml += '<div class="stat-item"><b>' + option.name + ' DBP:</b> <span>' + formatStat(dbpStats.min) + '-' + formatStat(dbpStats.max) + ' mmHg</span></div>';
+                                    }
                                 }
                             }
-                        }
+                        });
                         
                         // Cargar ETCO2 (en paralelo, si existe)
-                        fetch(`/api/etco2/case/${caseId}/full?time_limit=${timeLimit}`)
+                        fetch('/api/etco2/case/' + caseId + '/full?time_limit=' + timeLimit)
                             .then(r => r.json())
                             .then(etco2Data => {
                                 if (etco2Data.etco2 && etco2Data.etco2.time && etco2Data.etco2.time.length > 0) {
@@ -451,9 +433,9 @@ def get_dashboard_html():
                                     
                                     hasETCO2 = true;
                                     const etco2Stats = etco2.stats;
-                                    statsHtml += `<div class="stat-item" style="border-left-color: #ffd700;"><b>ETCO2 Mín:</b> <span>${formatStat(etco2Stats.min)} mmHg</span></div>`;
-                                    statsHtml += `<div class="stat-item" style="border-left-color: #ffd700;"><b>ETCO2 Máx:</b> <span>${formatStat(etco2Stats.max)} mmHg</span></div>`;
-                                    statsHtml += `<div class="stat-item" style="border-left-color: #ffd700;"><b>ETCO2 Prom:</b> <span>${formatStat(etco2Stats.mean)} mmHg</span></div>`;
+                                    statsHtml += '<div class="stat-item" style="border-left-color: #ffd700;"><b>ETCO2 Mín:</b> <span>' + formatStat(etco2Stats.min) + ' mmHg</span></div>';
+                                    statsHtml += '<div class="stat-item" style="border-left-color: #ffd700;"><b>ETCO2 Máx:</b> <span>' + formatStat(etco2Stats.max) + ' mmHg</span></div>';
+                                    statsHtml += '<div class="stat-item" style="border-left-color: #ffd700;"><b>ETCO2 Prom:</b> <span>' + formatStat(etco2Stats.mean) + ' mmHg</span></div>';
                                     
                                     renderChart(caseId, traces, hasPresure, hasETCO2, statsHtml);
                                 } else {
@@ -470,6 +452,9 @@ def get_dashboard_html():
                         
                         // Cargar Espectrograma EEG en paralelo
                         loadEEGSpectrogram(caseId, timeLimit);
+                        
+                        // Cargar Orchestra (TCI) en paralelo
+                        loadOrchestraChart(caseId, timeLimit);
                     })
                     .catch(e => {
                         console.error('Error:', e);
@@ -478,7 +463,7 @@ def get_dashboard_html():
             }
             
             function loadBISChart(caseId, timeLimit = 700) {
-                fetch(`/api/bis/case/${caseId}/full?time_limit=${timeLimit}`)
+                fetch('/api/bis/case/' + caseId + '/full?time_limit=' + timeLimit)
                     .then(r => r.json())
                     .then(bisData => {
                         if (bisData.bis && bisData.bis.signals && Object.keys(bisData.bis.signals).length > 0) {
@@ -515,12 +500,12 @@ def get_dashboard_html():
                         mode: 'lines',
                         name: signalName.replace('BIS/', ''),
                         line: { color: color, width: 1.5 },
-                        hovertemplate: `${signalName}: %{y:.2f}<br>Tiempo: %{x} s<extra></extra>`
+                        hovertemplate: signalName + ': %{y:.2f}<br>Tiempo: %{x} s<extra></extra>'
                     });
                 });
                 
                 const layout = {
-                    title: `Caso ${caseId} - Señales BIS`,
+                    title: 'Caso ' + caseId + ' - Señales BIS',
                     xaxis: { title: 'Tiempo (segundos)' },
                     yaxis: { title: 'Amplitud' },
                     margin: { l: 60, r: 60, t: 40, b: 50 },
@@ -537,7 +522,7 @@ def get_dashboard_html():
                         
                         // Layout con múltiples ejes Y
                         const layout = {
-                            title: `Caso ${caseId} - Vitales${hasPresure ? ' (HR, Presiones' : ' (HR'}${hasETCO2 ? ', ETCO2' : ''}${hasPresure || hasETCO2 ? ')' : ''}`,
+                            title: 'Caso ' + caseId + ' - Vitales' + (hasPresure ? ' (HR, Presiones' : ' (HR') + (hasETCO2 ? ', ETCO2' : '') + (hasPresure || hasETCO2 ? ')' : ''),
                             xaxis: { title: 'Tiempo (segundos)' },
                             yaxis: { 
                                 title: 'HR (bpm)',
@@ -645,7 +630,7 @@ def get_dashboard_html():
             }
             
             function loadEEGSpectrogram(caseId, timeLimit = 700) {
-                fetch(`/api/eeg/spectrogram/${caseId}?time_limit=${timeLimit}`)
+                fetch('/api/eeg/spectrogram/' + caseId + '?time_limit=' + timeLimit)
                     .then(r => r.json())
                     .then(data => {
                         if (data.spectrogram && data.spectrogram.bands) {
@@ -723,7 +708,7 @@ def get_dashboard_html():
                 };
                 
                 const layout = {
-                    title: `Caso ${caseId} - Espectrograma EEG en Tiempo-Frecuencia (Análisis de Ondas Cerebrales)`,
+                    title: 'Caso ' + caseId + ' - Espectrograma EEG en Tiempo-Frecuencia (Análisis de Ondas Cerebrales)',
                     xaxis: { 
                         title: 'Tiempo (minutos)',  // CAMBIO: minutos en lugar de segundos
                         showgrid: true,
@@ -746,6 +731,200 @@ def get_dashboard_html():
                 Plotly.newPlot('chart-spectrogram', [trace], layout);
             }
             
+            function loadOrchestraChart(caseId, timeLimit = 700) {
+                fetch('/api/orchestra/case/' + caseId + '/full?time_limit=' + timeLimit)
+                    .then(r => r.json())
+                    .then(orchestraData => {
+                        if (orchestraData.orchestra && orchestraData.orchestra.time) {
+                            renderOrchestraChart(caseId, orchestraData.orchestra);
+                        } else {
+                            document.getElementById('chart-orchestra').innerHTML = '<p style="text-align: center; color: #999; padding: 40px;">Datos Orchestra no disponibles para este caso</p>';
+                        }
+                    })
+                    .catch(err => {
+                        console.log("Orchestra no disponible");
+                        document.getElementById('chart-orchestra').innerHTML = '<p style="text-align: center; color: #999; padding: 40px;">Datos Orchestra no disponibles para este caso</p>';
+                    });
+            }
+            
+            function renderOrchestraChart(caseId, orchestraData) {
+                const traces = [];
+                
+                // Definir colores para cada fármaco/gas
+                const colors = {
+                    propofol: '#3b82f6',      // azul
+                    remifentanil: '#ef4444',  // rojo
+                    sevo_exp: '#10b981',      // verde
+                    sevo_insp: '#6ee7b7',     // verde claro
+                    des_exp: '#f59e0b',       // naranja
+                    des_insp: '#fbbf24',      // naranja claro
+                    dex2: '#8b5cf6',          // violeta
+                    dex4: '#a78bfa'           // violeta claro
+                };
+                
+                // Propofol Ce (μg/ml) - eje Y1
+                if (orchestraData.propofol && orchestraData.propofol.valid_count > 0) {
+                    traces.push({
+                        x: orchestraData.time,
+                        y: orchestraData.propofol.values,
+                        type: 'scatter',
+                        mode: 'lines',
+                        name: 'Propofol Ce',
+                        line: { color: colors.propofol, width: 2 },
+                        yaxis: 'y1',
+                        hovertemplate: 'Propofol: %{y:.2f} μg/ml<extra></extra>'
+                    });
+                }
+                
+                // Remifentanil Ce (ng/ml) - eje Y1 (mismo rango 0-6)
+                if (orchestraData.remifentanil && orchestraData.remifentanil.valid_count > 0) {
+                    traces.push({
+                        x: orchestraData.time,
+                        y: orchestraData.remifentanil.values,
+                        type: 'scatter',
+                        mode: 'lines',
+                        name: 'Remifentanil Ce',
+                        line: { color: colors.remifentanil, width: 2 },
+                        yaxis: 'y1',
+                        hovertemplate: 'Remifentanil: %{y:.2f} ng/ml<extra></extra>'
+                    });
+                }
+                
+                // Sevoflurano Expirado (%) - eje Y2
+                if (orchestraData.sevoflurane_exp && orchestraData.sevoflurane_exp.valid_count > 0) {
+                    traces.push({
+                        x: orchestraData.time,
+                        y: orchestraData.sevoflurane_exp.values,
+                        type: 'scatter',
+                        mode: 'lines',
+                        name: 'Sevoflurano Exp',
+                        line: { color: colors.sevo_exp, width: 2 },
+                        yaxis: 'y2',
+                        hovertemplate: 'Sevo Exp: %{y:.2f}%<extra></extra>'
+                    });
+                }
+                
+                // Sevoflurano Inspirado (%) - eje Y2
+                if (orchestraData.sevoflurane_insp && orchestraData.sevoflurane_insp.valid_count > 0) {
+                    traces.push({
+                        x: orchestraData.time,
+                        y: orchestraData.sevoflurane_insp.values,
+                        type: 'scatter',
+                        mode: 'lines',
+                        name: 'Sevoflurano Insp',
+                        line: { color: colors.sevo_insp, width: 1.5, dash: 'dot' },
+                        yaxis: 'y2',
+                        hovertemplate: 'Sevo Insp: %{y:.2f}%<extra></extra>'
+                    });
+                }
+                
+                // Desflurano Expirado (%) - eje Y2
+                if (orchestraData.desflurane_exp && orchestraData.desflurane_exp.valid_count > 0) {
+                    traces.push({
+                        x: orchestraData.time,
+                        y: orchestraData.desflurane_exp.values,
+                        type: 'scatter',
+                        mode: 'lines',
+                        name: 'Desflurano Exp',
+                        line: { color: colors.des_exp, width: 2 },
+                        yaxis: 'y2',
+                        hovertemplate: 'Des Exp: %{y:.2f}%<extra></extra>'
+                    });
+                }
+                
+                // Desflurano Inspirado (%) - eje Y2
+                if (orchestraData.desflurane_insp && orchestraData.desflurane_insp.valid_count > 0) {
+                    traces.push({
+                        x: orchestraData.time,
+                        y: orchestraData.desflurane_insp.values,
+                        type: 'scatter',
+                        mode: 'lines',
+                        name: 'Desflurano Insp',
+                        line: { color: colors.des_insp, width: 1.5, dash: 'dot' },
+                        yaxis: 'y2',
+                        hovertemplate: 'Des Insp: %{y:.2f}%<extra></extra>'
+                    });
+                }
+                
+                // Dexmedetomidina (μg/kg/h) - eje Y3
+                if (orchestraData.dexmedetomidine2 && orchestraData.dexmedetomidine2.valid_count > 0) {
+                    traces.push({
+                        x: orchestraData.time,
+                        y: orchestraData.dexmedetomidine2.values,
+                        type: 'scatter',
+                        mode: 'lines',
+                        name: 'Dexmedetomidina',
+                        line: { color: colors.dex2, width: 2 },
+                        yaxis: 'y3',
+                        hovertemplate: 'Dex: %{y:.2f} μg/kg/h<extra></extra>'
+                    });
+                }
+                
+                // Dexmedetomidina alternativa
+                if (orchestraData.dexmedetomidine4 && orchestraData.dexmedetomidine4.valid_count > 0) {
+                    traces.push({
+                        x: orchestraData.time,
+                        y: orchestraData.dexmedetomidine4.values,
+                        type: 'scatter',
+                        mode: 'lines',
+                        name: 'Dex (alt)',
+                        line: { color: colors.dex4, width: 1.5, dash: 'dash' },
+                        yaxis: 'y3',
+                        hovertemplate: 'Dex alt: %{y:.2f} μg/kg/h<extra></extra>'
+                    });
+                }
+                
+                const layout = {
+                    title: 'Caso ' + caseId + ' - Fármacos TCI y Gases Anestésicos',
+                    xaxis: { 
+                        title: 'Tiempo (segundos)',
+                        gridcolor: '#e5e7eb',
+                        domain: [0, 1]
+                    },
+                    yaxis: { 
+                        title: 'Propofol/Remifentanil (μg/ml, ng/ml)',
+                        titlefont: { color: '#000' },
+                        gridcolor: '#e5e7eb',
+                        range: [0, 6],
+                        zeroline: true,
+                        domain: [0, 1]
+                    },
+                    yaxis2: {
+                        title: 'Gases Anestésicos (%)',
+                        titlefont: { color: '#10b981' },
+                        tickfont: { color: '#10b981' },
+                        overlaying: 'y',
+                        side: 'right',
+                        range: [0, 8],
+                        zeroline: true,
+                        position: 0.95
+                    },
+                    yaxis3: {
+                        title: 'Dexmedetomidina (μg/kg/h)',
+                        titlefont: { color: '#8b5cf6' },
+                        tickfont: { color: '#8b5cf6' },
+                        overlaying: 'y',
+                        side: 'right',
+                        range: [0, 2],
+                        zeroline: true,
+                        position: 1.0
+                    },
+                    hovermode: 'x unified',
+                    legend: { 
+                        x: 0.02, 
+                        y: 0.98,
+                        bgcolor: 'rgba(255,255,255,0.9)',
+                        bordercolor: '#ddd',
+                        borderwidth: 1
+                    },
+                    plot_bgcolor: '#f9fafb',
+                    paper_bgcolor: 'white',
+                    margin: { l: 70, r: 120, t: 50, b: 50 }
+                };
+                
+                Plotly.newPlot('chart-orchestra', traces, layout);
+            }
+            
             // Cargar lista de casos disponibles (opcional, para info)
             function loadAvailableCases() {
                 fetch('/api/cases')
@@ -759,14 +938,18 @@ def get_dashboard_html():
             // Cargar caso personalizado
             function loadCustomCase() {
                 const caseId = document.getElementById('customCaseInput').value;
-                const timeLimit = document.getElementById('timeLimitSelect').value;
-                if (caseId) {
+                const timeLimit = document.getElementById('timeLimitInput').value;
+                if (caseId && timeLimit) {
                     loadCase(caseId, parseInt(timeLimit));
                 }
             }
             
-            // Permitir Enter en input
+            // Permitir Enter en inputs
             document.getElementById('customCaseInput').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') loadCustomCase();
+            });
+            
+            document.getElementById('timeLimitInput').addEventListener('keypress', (e) => {
                 if (e.key === 'Enter') loadCustomCase();
             });
             

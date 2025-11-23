@@ -53,6 +53,8 @@ def save_cache_to_disk(cache_key: str, data: Dict) -> bool:
     """Guarda datos en el caché de disco"""
     try:
         cache_path = CACHE_DIR / f"{cache_key}.json"
+        # Crear directorio padre si no existe
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
         with open(cache_path, 'w') as f:
             json.dump(data, f)
         logger.info(f"✓ Caché guardado en disco: {cache_key}")
@@ -450,6 +452,147 @@ def get_eeg_spectrogram(case_id: int, time_limit: int = 700) -> Optional[Dict]:
         return None
     except Exception as e:
         logger.error(f"Error calculando espectrograma EEG: {e}")
+        import traceback
+        traceback.print_exc()
+        return None
+
+
+def get_orchestra_cached(case_id: int, time_limit: int = 700) -> Optional[Dict]:
+    """
+    Obtiene datos de concentraciones de fármacos Orchestra (TCI) y gases anestésicos
+    - Orchestra/PPF20_CE: Concentración efecto de Propofol (μg/ml)
+    - Orchestra/RFTN20_CE: Concentración efecto de Remifentanil (ng/ml)
+    - Primus/EXP_SEVO: Sevoflurano expirado (%)
+    - Primus/INSP_SEVO: Sevoflurano inspirado (%)
+    - Primus/EXP_DES: Desflurano expirado (%)
+    - Primus/INSP_DES: Desflurano inspirado (%)
+    - Orchestra/DEX2_RATE: Dexmedetomidina tasa (μg/kg/h)
+    - Orchestra/DEX4_RATE: Dexmedetomidina tasa alternativa (μg/kg/h)
+    """
+    try:
+        logger.info(f"Cargando datos Orchestra/TCI para caso {case_id}...")
+        
+        signal_names = [
+            'Orchestra/PPF20_CE', 
+            'Orchestra/RFTN20_CE',
+            'Primus/EXP_SEVO',
+            'Primus/INSP_SEVO',
+            'Primus/EXP_DES',
+            'Primus/INSP_DES',
+            'Orchestra/DEX2_RATE',
+            'Orchestra/DEX4_RATE'
+        ]
+        data = get_signal_cached(case_id, signal_names, time_limit)
+        
+        if not data or 'time' not in data or 'signals' not in data:
+            logger.warning(f"No se encontraron datos Orchestra/TCI para caso {case_id}")
+            return None
+        
+        # Extraer datos desde la estructura 'signals'
+        time = data['time']
+        signals = data['signals']
+        
+        # Propofol y Remifentanil
+        propofol_data = signals.get('Orchestra/PPF20_CE', {})
+        remifentanil_data = signals.get('Orchestra/RFTN20_CE', {})
+        
+        # Sevoflurano
+        sevo_exp_data = signals.get('Primus/EXP_SEVO', {})
+        sevo_insp_data = signals.get('Primus/INSP_SEVO', {})
+        
+        # Desflurano
+        des_exp_data = signals.get('Primus/EXP_DES', {})
+        des_insp_data = signals.get('Primus/INSP_DES', {})
+        
+        # Dexmedetomidina
+        dex2_data = signals.get('Orchestra/DEX2_RATE', {})
+        dex4_data = signals.get('Orchestra/DEX4_RATE', {})
+        
+        # Contar valores válidos
+        propofol_valid = sum(1 for v in propofol_data.get('values', []) if v is not None)
+        remifentanil_valid = sum(1 for v in remifentanil_data.get('values', []) if v is not None)
+        sevo_exp_valid = sum(1 for v in sevo_exp_data.get('values', []) if v is not None)
+        sevo_insp_valid = sum(1 for v in sevo_insp_data.get('values', []) if v is not None)
+        des_exp_valid = sum(1 for v in des_exp_data.get('values', []) if v is not None)
+        des_insp_valid = sum(1 for v in des_insp_data.get('values', []) if v is not None)
+        dex2_valid = sum(1 for v in dex2_data.get('values', []) if v is not None)
+        dex4_valid = sum(1 for v in dex4_data.get('values', []) if v is not None)
+        
+        # Verificar que tengamos al menos algunos datos
+        total_valid = (propofol_valid + remifentanil_valid + sevo_exp_valid + 
+                      sevo_insp_valid + des_exp_valid + des_insp_valid + dex2_valid + dex4_valid)
+        
+        if total_valid == 0:
+            logger.warning(f"No hay valores válidos de Orchestra/TCI para caso {case_id}")
+            return None
+        
+        result = {
+            'time': time,
+            'propofol': {
+                'values': propofol_data.get('values', []),
+                'name': 'Propofol Ce',
+                'unit': 'μg/ml',
+                'signal': 'Orchestra/PPF20_CE',
+                'valid_count': propofol_valid
+            },
+            'remifentanil': {
+                'values': remifentanil_data.get('values', []),
+                'name': 'Remifentanil Ce',
+                'unit': 'ng/ml',
+                'signal': 'Orchestra/RFTN20_CE',
+                'valid_count': remifentanil_valid
+            },
+            'sevoflurane_exp': {
+                'values': sevo_exp_data.get('values', []),
+                'name': 'Sevoflurano Exp',
+                'unit': '%',
+                'signal': 'Primus/EXP_SEVO',
+                'valid_count': sevo_exp_valid
+            },
+            'sevoflurane_insp': {
+                'values': sevo_insp_data.get('values', []),
+                'name': 'Sevoflurano Insp',
+                'unit': '%',
+                'signal': 'Primus/INSP_SEVO',
+                'valid_count': sevo_insp_valid
+            },
+            'desflurane_exp': {
+                'values': des_exp_data.get('values', []),
+                'name': 'Desflurano Exp',
+                'unit': '%',
+                'signal': 'Primus/EXP_DES',
+                'valid_count': des_exp_valid
+            },
+            'desflurane_insp': {
+                'values': des_insp_data.get('values', []),
+                'name': 'Desflurano Insp',
+                'unit': '%',
+                'signal': 'Primus/INSP_DES',
+                'valid_count': des_insp_valid
+            },
+            'dexmedetomidine2': {
+                'values': dex2_data.get('values', []),
+                'name': 'Dexmedetomidina',
+                'unit': 'μg/kg/h',
+                'signal': 'Orchestra/DEX2_RATE',
+                'valid_count': dex2_valid
+            },
+            'dexmedetomidine4': {
+                'values': dex4_data.get('values', []),
+                'name': 'Dexmedetomidina (alt)',
+                'unit': 'μg/kg/h',
+                'signal': 'Orchestra/DEX4_RATE',
+                'valid_count': dex4_valid
+            }
+        }
+        
+        logger.info(f"✓ Datos TCI cargados: PPF={propofol_valid}, RMF={remifentanil_valid}, "
+                   f"SEVO={sevo_exp_valid}/{sevo_insp_valid}, DES={des_exp_valid}/{des_insp_valid}, "
+                   f"DEX={dex2_valid}/{dex4_valid}")
+        return result
+        
+    except Exception as e:
+        logger.error(f"Error obteniendo datos Orchestra/TCI: {e}")
         import traceback
         traceback.print_exc()
         return None
