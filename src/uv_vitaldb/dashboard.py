@@ -765,7 +765,7 @@ def get_dashboard_html():
                 // Propofol Ce (μg/ml) - eje Y1
                 if (orchestraData.propofol && orchestraData.propofol.valid_count > 0) {
                     traces.push({
-                        x: orchestraData.time,
+                        x: orchestraData.propofol.time,
                         y: orchestraData.propofol.values,
                         type: 'scatter',
                         mode: 'lines',
@@ -779,7 +779,7 @@ def get_dashboard_html():
                 // Remifentanil Ce (ng/ml) - eje Y1 (mismo rango 0-6)
                 if (orchestraData.remifentanil && orchestraData.remifentanil.valid_count > 0) {
                     traces.push({
-                        x: orchestraData.time,
+                        x: orchestraData.remifentanil.time,
                         y: orchestraData.remifentanil.values,
                         type: 'scatter',
                         mode: 'lines',
@@ -793,7 +793,7 @@ def get_dashboard_html():
                 // Sevoflurano Expirado (%) - eje Y2
                 if (orchestraData.sevoflurane_exp && orchestraData.sevoflurane_exp.valid_count > 0) {
                     traces.push({
-                        x: orchestraData.time,
+                        x: orchestraData.sevoflurane_exp.time,
                         y: orchestraData.sevoflurane_exp.values,
                         type: 'scatter',
                         mode: 'lines',
@@ -807,7 +807,7 @@ def get_dashboard_html():
                 // Sevoflurano Inspirado (%) - eje Y2
                 if (orchestraData.sevoflurane_insp && orchestraData.sevoflurane_insp.valid_count > 0) {
                     traces.push({
-                        x: orchestraData.time,
+                        x: orchestraData.sevoflurane_insp.time,
                         y: orchestraData.sevoflurane_insp.values,
                         type: 'scatter',
                         mode: 'lines',
@@ -821,7 +821,7 @@ def get_dashboard_html():
                 // Desflurano Expirado (%) - eje Y2
                 if (orchestraData.desflurane_exp && orchestraData.desflurane_exp.valid_count > 0) {
                     traces.push({
-                        x: orchestraData.time,
+                        x: orchestraData.desflurane_exp.time,
                         y: orchestraData.desflurane_exp.values,
                         type: 'scatter',
                         mode: 'lines',
@@ -835,7 +835,7 @@ def get_dashboard_html():
                 // Desflurano Inspirado (%) - eje Y2
                 if (orchestraData.desflurane_insp && orchestraData.desflurane_insp.valid_count > 0) {
                     traces.push({
-                        x: orchestraData.time,
+                        x: orchestraData.desflurane_insp.time,
                         y: orchestraData.desflurane_insp.values,
                         type: 'scatter',
                         mode: 'lines',
@@ -849,7 +849,7 @@ def get_dashboard_html():
                 // Dexmedetomidina (μg/kg/h) - eje Y3
                 if (orchestraData.dexmedetomidine2 && orchestraData.dexmedetomidine2.valid_count > 0) {
                     traces.push({
-                        x: orchestraData.time,
+                        x: orchestraData.dexmedetomidine2.time,
                         y: orchestraData.dexmedetomidine2.values,
                         type: 'scatter',
                         mode: 'lines',
@@ -863,7 +863,7 @@ def get_dashboard_html():
                 // Dexmedetomidina alternativa
                 if (orchestraData.dexmedetomidine4 && orchestraData.dexmedetomidine4.valid_count > 0) {
                     traces.push({
-                        x: orchestraData.time,
+                        x: orchestraData.dexmedetomidine4.time,
                         y: orchestraData.dexmedetomidine4.values,
                         type: 'scatter',
                         mode: 'lines',

@@ -529,6 +529,7 @@ def get_orchestra_cached(case_id: int, time_limit: int = 700) -> Optional[Dict]:
         result = {
             'time': time,
             'propofol': {
+                'time': propofol_data.get('time', []),
                 'values': propofol_data.get('values', []),
                 'name': 'Propofol Ce',
                 'unit': 'μg/ml',
@@ -536,6 +537,7 @@ def get_orchestra_cached(case_id: int, time_limit: int = 700) -> Optional[Dict]:
                 'valid_count': propofol_valid
             },
             'remifentanil': {
+                'time': remifentanil_data.get('time', []),
                 'values': remifentanil_data.get('values', []),
                 'name': 'Remifentanil Ce',
                 'unit': 'ng/ml',
@@ -543,6 +545,7 @@ def get_orchestra_cached(case_id: int, time_limit: int = 700) -> Optional[Dict]:
                 'valid_count': remifentanil_valid
             },
             'sevoflurane_exp': {
+                'time': sevo_exp_data.get('time', []),
                 'values': sevo_exp_data.get('values', []),
                 'name': 'Sevoflurano Exp',
                 'unit': '%',
@@ -550,6 +553,7 @@ def get_orchestra_cached(case_id: int, time_limit: int = 700) -> Optional[Dict]:
                 'valid_count': sevo_exp_valid
             },
             'sevoflurane_insp': {
+                'time': sevo_insp_data.get('time', []),
                 'values': sevo_insp_data.get('values', []),
                 'name': 'Sevoflurano Insp',
                 'unit': '%',
@@ -557,6 +561,7 @@ def get_orchestra_cached(case_id: int, time_limit: int = 700) -> Optional[Dict]:
                 'valid_count': sevo_insp_valid
             },
             'desflurane_exp': {
+                'time': des_exp_data.get('time', []),
                 'values': des_exp_data.get('values', []),
                 'name': 'Desflurano Exp',
                 'unit': '%',
@@ -564,6 +569,7 @@ def get_orchestra_cached(case_id: int, time_limit: int = 700) -> Optional[Dict]:
                 'valid_count': des_exp_valid
             },
             'desflurane_insp': {
+                'time': des_insp_data.get('time', []),
                 'values': des_insp_data.get('values', []),
                 'name': 'Desflurano Insp',
                 'unit': '%',
@@ -571,6 +577,7 @@ def get_orchestra_cached(case_id: int, time_limit: int = 700) -> Optional[Dict]:
                 'valid_count': des_insp_valid
             },
             'dexmedetomidine2': {
+                'time': dex2_data.get('time', []),
                 'values': dex2_data.get('values', []),
                 'name': 'Dexmedetomidina',
                 'unit': 'μg/kg/h',
@@ -578,6 +585,7 @@ def get_orchestra_cached(case_id: int, time_limit: int = 700) -> Optional[Dict]:
                 'valid_count': dex2_valid
             },
             'dexmedetomidine4': {
+                'time': dex4_data.get('time', []),
                 'values': dex4_data.get('values', []),
                 'name': 'Dexmedetomidina (alt)',
                 'unit': 'μg/kg/h',
