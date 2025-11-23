@@ -1,0 +1,7 @@
+flask>=3.1.0
+flask-cors>=4.0.0
+plotly>=6.5.0
+pandas>=2.0.0
+numpy>=1.24.0
+vitaldb>=0.1.0
+scipy>=1.10.0
