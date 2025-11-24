@@ -149,6 +149,61 @@ def get_dashboard_html():
                 gap: 15px;
                 flex-wrap: wrap;
             }
+            .patient-info-section {
+                width: 100%;
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                color: white;
+                padding: 20px;
+                border-radius: 10px;
+                margin-bottom: 15px;
+            }
+            .patient-info-section h4 {
+                margin: 0 0 15px 0;
+                font-size: 16px;
+                font-weight: 700;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+            .patient-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+                gap: 12px;
+            }
+            .patient-info-item {
+                background: rgba(255, 255, 255, 0.15);
+                padding: 10px 14px;
+                border-radius: 8px;
+                backdrop-filter: blur(10px);
+            }
+            .patient-info-item .label {
+                font-size: 11px;
+                opacity: 0.9;
+                text-transform: uppercase;
+                letter-spacing: 0.5px;
+                display: block;
+                margin-bottom: 4px;
+            }
+            .patient-info-item .value {
+                font-size: 16px;
+                font-weight: 700;
+                display: block;
+            }
+            .comorbidity-badges {
+                display: flex;
+                gap: 8px;
+                flex-wrap: wrap;
+                margin-top: 10px;
+            }
+            .comorbidity-badge {
+                background: rgba(239, 68, 68, 0.2);
+                border: 1px solid rgba(239, 68, 68, 0.5);
+                color: #fee;
+                padding: 4px 10px;
+                border-radius: 12px;
+                font-size: 11px;
+                font-weight: 600;
+            }
             .stat-item { 
                 margin: 0;
                 padding: 12px 16px;
@@ -187,9 +242,129 @@ def get_dashboard_html():
                 margin-bottom: 20px;
                 display: none;
             }
+            
+            /* 🏷️ Estilos para etiquetado de zonas */
+            .annotation-modal {
+                display: none;
+                position: fixed;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                background: white;
+                padding: 25px;
+                border-radius: 12px;
+                box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+                z-index: 10000;
+                min-width: 400px;
+            }
+            .annotation-modal.active {
+                display: block;
+            }
+            .modal-overlay {
+                display: none;
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0,0,0,0.5);
+                z-index: 9999;
+            }
+            .modal-overlay.active {
+                display: block;
+            }
+            .annotation-modal h3 {
+                margin-top: 0;
+                color: #667eea;
+            }
+            .annotation-modal input, .annotation-modal textarea {
+                width: 100%;
+                padding: 10px;
+                margin: 10px 0;
+                border: 2px solid #ddd;
+                border-radius: 6px;
+                font-size: 14px;
+                box-sizing: border-box;
+            }
+            .annotation-modal textarea {
+                min-height: 80px;
+                resize: vertical;
+            }
+            .annotation-modal button {
+                padding: 10px 20px;
+                margin: 5px;
+                border: none;
+                border-radius: 6px;
+                cursor: pointer;
+                font-size: 14px;
+                font-weight: 600;
+            }
+            .annotation-modal .btn-save {
+                background: #667eea;
+                color: white;
+            }
+            .annotation-modal .btn-cancel {
+                background: #ddd;
+                color: #333;
+            }
+            .annotation-controls {
+                margin: 15px 0;
+                padding: 15px;
+                background: #f8f9fa;
+                border-radius: 8px;
+                display: flex;
+                gap: 10px;
+                align-items: center;
+                flex-wrap: wrap;
+            }
+            .annotation-controls button {
+                padding: 8px 16px;
+                border: none;
+                border-radius: 6px;
+                cursor: pointer;
+                font-size: 13px;
+                font-weight: 600;
+                transition: all 0.2s;
+            }
+            .annotation-controls .btn-toggle {
+                background: #667eea;
+                color: white;
+            }
+            .annotation-controls .btn-toggle.active {
+                background: #ef4444;
+            }
+            .annotation-controls .btn-clear {
+                background: #f59e0b;
+                color: white;
+            }
+            .annotation-controls .btn-manage {
+                background: #10b981;
+                color: white;
+            }
+            .annotation-controls .btn-manage:hover {
+                background: #059669;
+            }
+            .annotation-info {
+                flex: 1;
+                font-size: 13px;
+                color: #666;
+            }
         </style>
     </head>
     <body>
+        <!-- Modal para anotaciones -->
+        <div class="modal-overlay" id="annotationOverlay"></div>
+        <div class="annotation-modal" id="annotationModal">
+            <h3>🏷️ Etiquetar Zona</h3>
+            <p><strong>Rango:</strong> <span id="annotationRange"></span></p>
+            <input type="text" id="annotationTitle" placeholder="Título de la etiqueta (ej: Inducción)">
+            <textarea id="annotationText" placeholder="Descripción opcional..."></textarea>
+            <div>
+                <button class="btn-save" onclick="saveAnnotation()">Guardar</button>
+                <button class="btn-cancel" onclick="closeAnnotationModal()">Cancelar</button>
+            </div>
+        </div>
+        
         <div class="container">
             
             
@@ -203,6 +378,22 @@ def get_dashboard_html():
                     <input type="number" id="timeLimitInput" min="100" max="50000" step="100" placeholder="Tiempo en segundos" value="700" style="width: 120px;">
                     <button onclick="loadCustomCase()">Cargar</button>
                     <div class="spinner" id="loadingSpinner"></div>
+                </div>
+                
+                <!-- 🏷️ Controles de anotación -->
+                <div class="annotation-controls">
+                    <button class="btn-toggle" id="annotationToggle" onclick="toggleAnnotationMode()">
+                        📝 Activar Etiquetado
+                    </button>
+                    <button class="btn-clear" onclick="clearAnnotations()">
+                        🗑️ Borrar Etiquetas
+                    </button>
+                    <button class="btn-manage" onclick="window.location.href='/annotations'">
+                        🏷️ Gestionar Etiquetas
+                    </button>
+                    <div class="annotation-info">
+                        <span id="annotationStatus">Modo etiquetado: <strong>Inactivo</strong></span>
+                    </div>
                 </div>
                 
                 <div class="stats-container">
@@ -219,12 +410,7 @@ def get_dashboard_html():
                     </div>
                 </div>
                 
-                <div class="chart-container">
-                    <h3>🧠 Señales BIS (Monitoreo de Consciencia)</h3>
-                    <div class="chart-bis" id="chart-bis">
-                        <div class="loading">Cargando señales BIS...</div>
-                    </div>
-                </div>
+
                 
                 <div class="chart-container">
                     <h3>🌊 Análisis Espectral EEG (Ondas Cerebrales)</h3>
@@ -246,6 +432,364 @@ def get_dashboard_html():
             // Configuración de presión
             const PRESSURE_CONFIG = """ + str(PRESSURE_CONFIGS) + """;
             
+            // 🚀 Caché en memoria para evitar llamadas redundantes a la API
+            const dataCache = {
+                vitals: {},      // { "caseId_timeLimit": data }
+                bis: {},         // { "caseId_timeLimit": data }
+                etco2: {},       // { "caseId_timeLimit": data }
+                eeg: {},         // { "caseId_timeLimit": data }
+                orchestra: {}    // { "caseId_timeLimit": data }
+            };
+            
+            // 🏷️ Sistema de anotaciones
+            const STORAGE_KEY = 'vitaldb_annotations';
+            let annotationMode = false;
+            let annotations = [];  // { caseId, chartId, x0, x1, title, text, color }
+            let currentSelection = null;
+            let currentChartId = null;
+            let currentCaseId = null;
+            
+            // Cargar anotaciones guardadas al inicio
+            function loadStoredAnnotations() {
+                const stored = localStorage.getItem(STORAGE_KEY);
+                if (stored) {
+                    annotations = JSON.parse(stored);
+                }
+            }
+            
+            function saveAnnotationsToStorage() {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(annotations));
+                // Disparar evento para sincronizar con otras pestañas
+                window.dispatchEvent(new Event('storage'));
+            }
+            
+            // Escuchar cambios desde la página de gestión
+            window.addEventListener('storage', (e) => {
+                if (e.key === STORAGE_KEY) {
+                    loadStoredAnnotations();
+                    renderStoredAnnotations();
+                }
+            });
+            
+            loadStoredAnnotations();
+            
+            function getCacheKey(caseId, timeLimit) {
+                return caseId + '_' + timeLimit;
+            }
+            
+            function toggleAnnotationMode() {
+                annotationMode = !annotationMode;
+                const btn = document.getElementById('annotationToggle');
+                const status = document.getElementById('annotationStatus');
+                
+                if (annotationMode) {
+                    btn.classList.add('active');
+                    btn.textContent = '🛑 Desactivar Etiquetado';
+                    status.innerHTML = 'Modo etiquetado: <strong style="color: #ef4444;">Activo</strong> - Arrastra en cualquier gráfico';
+                    enableAnnotationOnCharts();
+                } else {
+                    btn.classList.remove('active');
+                    btn.textContent = '📝 Activar Etiquetado';
+                    status.innerHTML = 'Modo etiquetado: <strong>Inactivo</strong>';
+                }
+            }
+            
+            function enableAnnotationOnCharts() {
+                // Activar dragmode en todos los gráficos Plotly
+                const chartIds = ['chart-full', 'chart-bis', 'chart-spectrogram', 'chart-orchestra'];
+                chartIds.forEach(id => {
+                    const chartDiv = document.getElementById(id);
+                    if (chartDiv && chartDiv.data) {
+                        Plotly.relayout(id, { dragmode: 'select' });
+                        
+                        // Listener para selección
+                        chartDiv.on('plotly_selected', (eventData) => {
+                            if (!annotationMode || !eventData || !eventData.range) return;
+                            
+                            const xRange = eventData.range.x;
+                            if (xRange && xRange.length === 2) {
+                                currentChartId = id;
+                                currentSelection = {
+                                    x0: Math.min(xRange[0], xRange[1]),
+                                    x1: Math.max(xRange[0], xRange[1])
+                                };
+                                openAnnotationModal();
+                            }
+                        });
+                    }
+                });
+            }
+            
+            function openAnnotationModal() {
+                document.getElementById('annotationOverlay').classList.add('active');
+                document.getElementById('annotationModal').classList.add('active');
+                document.getElementById('annotationRange').textContent = 
+                    currentSelection.x0.toFixed(2) + ' - ' + currentSelection.x1.toFixed(2);
+                document.getElementById('annotationTitle').value = '';
+                document.getElementById('annotationText').value = '';
+            }
+            
+            function closeAnnotationModal() {
+                document.getElementById('annotationOverlay').classList.remove('active');
+                document.getElementById('annotationModal').classList.remove('active');
+                currentSelection = null;
+                currentChartId = null;
+            }
+            
+            function saveAnnotation() {
+                const title = document.getElementById('annotationTitle').value.trim();
+                const text = document.getElementById('annotationText').value.trim();
+                
+                if (!title) {
+                    alert('Por favor ingresa un título para la etiqueta');
+                    return;
+                }
+                
+                // Crear anotación con caseId
+                const annotation = {
+                    caseId: currentCaseId,
+                    chartId: currentChartId,
+                    x0: currentSelection.x0,
+                    x1: currentSelection.x1,
+                    title: title,
+                    text: text,
+                    color: getRandomColor(),
+                    createdAt: new Date().toISOString()
+                };
+                
+                annotations.push(annotation);
+                saveAnnotationsToStorage();
+                renderAnnotation(annotation);
+                closeAnnotationModal();
+            }
+            
+            function renderAnnotation(annotation) {
+                const chartDiv = document.getElementById(annotation.chartId);
+                if (!chartDiv || !chartDiv.layout) return;
+                
+                // Agregar shape (rectángulo de fondo)
+                const newShape = {
+                    type: 'rect',
+                    xref: 'x',
+                    yref: 'paper',
+                    x0: annotation.x0,
+                    x1: annotation.x1,
+                    y0: 0,
+                    y1: 1,
+                    fillcolor: annotation.color,
+                    opacity: 0.2,
+                    line: { width: 2, color: annotation.color }
+                };
+                
+                // Agregar anotación de texto
+                const newAnnotation = {
+                    x: (annotation.x0 + annotation.x1) / 2,
+                    y: 0.95,
+                    xref: 'x',
+                    yref: 'paper',
+                    text: '<b>' + annotation.title + '</b>',
+                    showarrow: false,
+                    font: { size: 12, color: '#000' },
+                    bgcolor: 'rgba(255,255,255,0.8)',
+                    bordercolor: annotation.color,
+                    borderwidth: 2,
+                    borderpad: 4
+                };
+                
+                const currentShapes = chartDiv.layout.shapes || [];
+                const currentAnnotations = chartDiv.layout.annotations || [];
+                
+                Plotly.relayout(annotation.chartId, {
+                    shapes: [...currentShapes, newShape],
+                    annotations: [...currentAnnotations, newAnnotation]
+                });
+            }
+            
+            function clearAnnotations() {
+                if (!confirm('¿Borrar todas las etiquetas del caso actual?')) return;
+                
+                // Filtrar para mantener solo las de otros casos
+                annotations = annotations.filter(a => a.caseId !== currentCaseId);
+                saveAnnotationsToStorage();
+                
+                const chartIds = ['chart-full', 'chart-bis', 'chart-spectrogram', 'chart-orchestra'];
+                
+                chartIds.forEach(id => {
+                    const chartDiv = document.getElementById(id);
+                    if (chartDiv && chartDiv.layout) {
+                        // Mantener shapes originales (bandas normales, etc)
+                        const originalShapes = (chartDiv.layout.shapes || []).filter(s => !s.fillcolor);
+                        const originalAnnotations = (chartDiv.layout.annotations || []).filter(a => !a.bordercolor);
+                        
+                        Plotly.relayout(id, {
+                            shapes: originalShapes,
+                            annotations: originalAnnotations
+                        });
+                    }
+                });
+            }
+            
+            // Renderizar anotaciones almacenadas para el caso actual
+            function renderStoredAnnotations() {
+                if (!currentCaseId) return;
+                
+                const caseAnnotations = annotations.filter(a => a.caseId === currentCaseId);
+                caseAnnotations.forEach(ann => renderAnnotation(ann));
+            }
+            
+            function getRandomColor() {
+                const colors = ['#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#14b8a6'];
+                return colors[Math.floor(Math.random() * colors.length)];
+            }
+            
+            // Cerrar modal al hacer click en overlay
+            document.getElementById('annotationOverlay').addEventListener('click', closeAnnotationModal);
+            
+            function loadPatientInfo(caseId) {
+                fetch('/api/patient/case/' + caseId)
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.success && data.patient_info) {
+                            const p = data.patient_info;
+                            let patientHtml = '<div class="patient-info-section">';
+                            patientHtml += '<h4>👤 Información del Paciente - Caso ' + caseId + '</h4>';
+                            patientHtml += '<div class="patient-grid">';
+                            
+                            // Edad
+                            if (p.age) {
+                                patientHtml += '<div class="patient-info-item">';
+                                patientHtml += '<span class="label">Edad</span>';
+                                patientHtml += '<span class="value">' + p.age + ' años</span>';
+                                patientHtml += '</div>';
+                            }
+                            
+                            // Sexo
+                            if (p.sex && p.sex !== 'N/A') {
+                                const sexIcon = p.sex === 'M' ? '♂️' : p.sex === 'F' ? '♀️' : '⚥';
+                                const sexText = p.sex === 'M' ? 'Masculino' : p.sex === 'F' ? 'Femenino' : p.sex;
+                                patientHtml += '<div class="patient-info-item">';
+                                patientHtml += '<span class="label">Sexo</span>';
+                                patientHtml += '<span class="value">' + sexIcon + ' ' + sexText + '</span>';
+                                patientHtml += '</div>';
+                            }
+                            
+                            // Altura
+                            if (p.height) {
+                                patientHtml += '<div class="patient-info-item">';
+                                patientHtml += '<span class="label">Altura</span>';
+                                patientHtml += '<span class="value">' + p.height + ' cm</span>';
+                                patientHtml += '</div>';
+                            }
+                            
+                            // Peso
+                            if (p.weight) {
+                                patientHtml += '<div class="patient-info-item">';
+                                patientHtml += '<span class="label">Peso</span>';
+                                patientHtml += '<span class="value">' + p.weight + ' kg</span>';
+                                patientHtml += '</div>';
+                            }
+                            
+                            // BMI
+                            if (p.bmi) {
+                                let bmiCategory = '';
+                                if (p.bmi < 18.5) bmiCategory = ' (Bajo peso)';
+                                else if (p.bmi < 25) bmiCategory = ' (Normal)';
+                                else if (p.bmi < 30) bmiCategory = ' (Sobrepeso)';
+                                else bmiCategory = ' (Obesidad)';
+                                
+                                patientHtml += '<div class="patient-info-item">';
+                                patientHtml += '<span class="label">IMC (BMI)</span>';
+                                patientHtml += '<span class="value">' + p.bmi + bmiCategory + '</span>';
+                                patientHtml += '</div>';
+                            }
+                            
+                            // ASA
+                            if (p.asa && p.asa !== 'N/A') {
+                                patientHtml += '<div class="patient-info-item">';
+                                patientHtml += '<span class="label">ASA</span>';
+                                patientHtml += '<span class="value">ASA ' + p.asa + '</span>';
+                                patientHtml += '</div>';
+                            }
+                            
+                            // Tipo de cirugía
+                            if (p.optype && p.optype !== 'N/A') {
+                                patientHtml += '<div class="patient-info-item">';
+                                patientHtml += '<span class="label">Tipo de Cirugía</span>';
+                                patientHtml += '<span class="value">' + p.optype + '</span>';
+                                patientHtml += '</div>';
+                            }
+                            
+                            // Nombre de la operación
+                            if (p.opname && p.opname !== 'N/A') {
+                                patientHtml += '<div class="patient-info-item" style="grid-column: 1 / -1;">';
+                                patientHtml += '<span class="label">🏥 Procedimiento</span>';
+                                patientHtml += '<span class="value">' + p.opname + '</span>';
+                                patientHtml += '</div>';
+                            }
+                            
+                            // Departamento
+                            if (p.department && p.department !== 'N/A') {
+                                patientHtml += '<div class="patient-info-item">';
+                                patientHtml += '<span class="label">Departamento</span>';
+                                patientHtml += '<span class="value">' + p.department + '</span>';
+                                patientHtml += '</div>';
+                            }
+                            
+                            // Abordaje
+                            if (p.approach && p.approach !== 'N/A') {
+                                patientHtml += '<div class="patient-info-item">';
+                                patientHtml += '<span class="label">Abordaje</span>';
+                                patientHtml += '<span class="value">' + p.approach + '</span>';
+                                patientHtml += '</div>';
+                            }
+                            
+                            // Posición
+                            if (p.position && p.position !== 'N/A') {
+                                patientHtml += '<div class="patient-info-item">';
+                                patientHtml += '<span class="label">Posición</span>';
+                                patientHtml += '<span class="value">' + p.position + '</span>';
+                                patientHtml += '</div>';
+                            }
+                            
+                            // Emergencia/Electiva
+                            if (p.emop && p.emop !== 'N/A') {
+                                const emopText = p.emop === 'Elective' ? '📅 Electiva' : '🚨 Emergencia';
+                                patientHtml += '<div class="patient-info-item">';
+                                patientHtml += '<span class="label">Tipo</span>';
+                                patientHtml += '<span class="value">' + emopText + '</span>';
+                                patientHtml += '</div>';
+                            }
+                            
+                            patientHtml += '</div>';
+                            
+                            // Comorbilidades
+                            const comorbidities = [];
+                            if (p.preop_dm) comorbidities.push('Diabetes Mellitus');
+                            if (p.preop_htn) comorbidities.push('Hipertensión');
+                            if (p.preop_pvd) comorbidities.push('Enfermedad Vascular Periférica');
+                            
+                            if (comorbidities.length > 0) {
+                                patientHtml += '<div style="margin-top: 12px;">';
+                                patientHtml += '<div class="label" style="margin-bottom: 8px; opacity: 0.9;">⚕️ Comorbilidades Preoperatorias:</div>';
+                                patientHtml += '<div class="comorbidity-badges">';
+                                comorbidities.forEach(c => {
+                                    patientHtml += '<span class="comorbidity-badge">' + c + '</span>';
+                                });
+                                patientHtml += '</div></div>';
+                            }
+                            
+                            patientHtml += '</div>';
+                            
+                            // Insertar al inicio de la sección de estadísticas
+                            const statsDiv = document.getElementById('stats');
+                            statsDiv.innerHTML = patientHtml + statsDiv.innerHTML;
+                        }
+                    })
+                    .catch(err => {
+                        console.error('Error al cargar información del paciente:', err);
+                    });
+            }
+            
             function showError(msg) {
                 const el = document.getElementById('error-msg');
                 el.textContent = msg;
@@ -254,8 +798,16 @@ def get_dashboard_html():
             }
             
             function loadCase(caseId, timeLimit = 700) {
+                // Establecer caso actual
+                currentCaseId = caseId;
+                
                 // Mostrar spinner
                 document.getElementById('loadingSpinner').classList.add('active');
+                
+                const cacheKey = getCacheKey(caseId, timeLimit);
+                
+                // 🏥 Cargar información demográfica del paciente
+                loadPatientInfo(caseId);
                 
                 // Cargar vitales completos (HR + Presiones) con el timeLimit especificado
                 fetch('/api/vitals/case/' + caseId + '/full?time_limit=' + timeLimit)
@@ -413,39 +965,71 @@ def get_dashboard_html():
                         });
                         
                         // Cargar ETCO2 (en paralelo, si existe)
-                        fetch('/api/etco2/case/' + caseId + '/full?time_limit=' + timeLimit)
-                            .then(r => r.json())
-                            .then(etco2Data => {
-                                if (etco2Data.etco2 && etco2Data.etco2.time && etco2Data.etco2.time.length > 0) {
-                                    const etco2 = etco2Data.etco2;
+                        // 🚀 Verificar caché primero
+                        if (dataCache.etco2[cacheKey]) {
+                            console.log('✓ Usando caché de ETCO2 para caso ' + caseId);
+                            const etco2Data = dataCache.etco2[cacheKey];
+                            if (etco2Data.etco2 && etco2Data.etco2.time && etco2Data.etco2.time.length > 0) {
+                                const etco2 = etco2Data.etco2;
+                                
+                                traces.push({
+                                    x: etco2.time,
+                                    y: etco2.values,
+                                    type: 'scatter',
+                                    mode: 'lines+markers',
+                                    name: 'ETCO2 (mmHg)',
+                                    line: { color: '#ffd700', width: 2 },
+                                    marker: { size: 5, color: '#ffd700' },
+                                    yaxis: 'y3',
+                                    hovertemplate: 'ETCO2: %{y:.1f} mmHg<br>Tiempo: %{x} s<extra></extra>'
+                                });
+                                
+                                hasETCO2 = true;
+                                const etco2Stats = etco2.stats;
+                                statsHtml += '<div class="stat-item" style="border-left-color: #ffd700;"><b>ETCO2 Mín:</b> <span>' + formatStat(etco2Stats.min) + ' mmHg</span></div>';
+                                statsHtml += '<div class="stat-item" style="border-left-color: #ffd700;"><b>ETCO2 Máx:</b> <span>' + formatStat(etco2Stats.max) + ' mmHg</span></div>';
+                                statsHtml += '<div class="stat-item" style="border-left-color: #ffd700;"><b>ETCO2 Prom:</b> <span>' + formatStat(etco2Stats.mean) + ' mmHg</span></div>';
+                            }
+                            renderChart(caseId, traces, hasPresure, hasETCO2, statsHtml);
+                        } else {
+                            // Si no está en caché, hacer fetch
+                            fetch('/api/etco2/case/' + caseId + '/full?time_limit=' + timeLimit)
+                                .then(r => r.json())
+                                .then(etco2Data => {
+                                    // 🚀 Guardar en caché
+                                    dataCache.etco2[cacheKey] = etco2Data;
                                     
-                                    traces.push({
-                                        x: etco2.time,
-                                        y: etco2.values,
-                                        type: 'scatter',
-                                        mode: 'lines+markers',
-                                        name: 'ETCO2 (mmHg)',
-                                        line: { color: '#ffd700', width: 2 },
-                                        marker: { size: 5, color: '#ffd700' },
-                                        yaxis: 'y3',
-                                        hovertemplate: 'ETCO2: %{y:.1f} mmHg<br>Tiempo: %{x} s<extra></extra>'
-                                    });
-                                    
-                                    hasETCO2 = true;
-                                    const etco2Stats = etco2.stats;
-                                    statsHtml += '<div class="stat-item" style="border-left-color: #ffd700;"><b>ETCO2 Mín:</b> <span>' + formatStat(etco2Stats.min) + ' mmHg</span></div>';
-                                    statsHtml += '<div class="stat-item" style="border-left-color: #ffd700;"><b>ETCO2 Máx:</b> <span>' + formatStat(etco2Stats.max) + ' mmHg</span></div>';
-                                    statsHtml += '<div class="stat-item" style="border-left-color: #ffd700;"><b>ETCO2 Prom:</b> <span>' + formatStat(etco2Stats.mean) + ' mmHg</span></div>';
-                                    
+                                    if (etco2Data.etco2 && etco2Data.etco2.time && etco2Data.etco2.time.length > 0) {
+                                        const etco2 = etco2Data.etco2;
+                                        
+                                        traces.push({
+                                            x: etco2.time,
+                                            y: etco2.values,
+                                            type: 'scatter',
+                                            mode: 'lines+markers',
+                                            name: 'ETCO2 (mmHg)',
+                                            line: { color: '#ffd700', width: 2 },
+                                            marker: { size: 5, color: '#ffd700' },
+                                            yaxis: 'y3',
+                                            hovertemplate: 'ETCO2: %{y:.1f} mmHg<br>Tiempo: %{x} s<extra></extra>'
+                                        });
+                                        
+                                        hasETCO2 = true;
+                                        const etco2Stats = etco2.stats;
+                                        statsHtml += '<div class="stat-item" style="border-left-color: #ffd700;"><b>ETCO2 Mín:</b> <span>' + formatStat(etco2Stats.min) + ' mmHg</span></div>';
+                                        statsHtml += '<div class="stat-item" style="border-left-color: #ffd700;"><b>ETCO2 Máx:</b> <span>' + formatStat(etco2Stats.max) + ' mmHg</span></div>';
+                                        statsHtml += '<div class="stat-item" style="border-left-color: #ffd700;"><b>ETCO2 Prom:</b> <span>' + formatStat(etco2Stats.mean) + ' mmHg</span></div>';
+                                        
+                                        renderChart(caseId, traces, hasPresure, hasETCO2, statsHtml);
+                                    } else {
+                                        renderChart(caseId, traces, hasPresure, hasETCO2, statsHtml);
+                                    }
+                                })
+                                .catch(err => {
+                                    console.log("ETCO2 no disponible, renderizando sin ETCO2");
                                     renderChart(caseId, traces, hasPresure, hasETCO2, statsHtml);
-                                } else {
-                                    renderChart(caseId, traces, hasPresure, hasETCO2, statsHtml);
-                                }
-                            })
-                            .catch(err => {
-                                console.log("ETCO2 no disponible, renderizando sin ETCO2");
-                                renderChart(caseId, traces, hasPresure, hasETCO2, statsHtml);
-                            });
+                                });
+                        }
                         
                         // Cargar BIS en paralelo
                         loadBISChart(caseId, timeLimit);
@@ -463,9 +1047,26 @@ def get_dashboard_html():
             }
             
             function loadBISChart(caseId, timeLimit = 700) {
+                const cacheKey = getCacheKey(caseId, timeLimit);
+                
+                // 🚀 Verificar caché primero
+                if (dataCache.bis[cacheKey]) {
+                    console.log('✓ Usando caché de BIS para caso ' + caseId);
+                    if (dataCache.bis[cacheKey].bis && dataCache.bis[cacheKey].bis.signals && Object.keys(dataCache.bis[cacheKey].bis.signals).length > 0) {
+                        renderBISChart(caseId, dataCache.bis[cacheKey].bis);
+                    } else {
+                        document.getElementById('chart-bis').innerHTML = '<p style="text-align: center; color: #999; padding: 40px;">BIS no disponible para este caso</p>';
+                    }
+                    return;
+                }
+                
+                // Si no está en caché, hacer fetch
                 fetch('/api/bis/case/' + caseId + '/full?time_limit=' + timeLimit)
                     .then(r => r.json())
                     .then(bisData => {
+                        // 🚀 Guardar en caché
+                        dataCache.bis[cacheKey] = bisData;
+                        
                         if (bisData.bis && bisData.bis.signals && Object.keys(bisData.bis.signals).length > 0) {
                             renderBISChart(caseId, bisData.bis);
                         } else {
@@ -565,7 +1166,7 @@ def get_dashboard_html():
                                     x1: 1,
                                     y1: PRESSURE_CONFIG.sbp.mean + PRESSURE_CONFIG.sbp.sd,
                                     fillcolor: 'rgba(34, 139, 34, 0.1)',
-                                    line: { color: 'rgba(34, 139, 34, 0.3)', width: 1, dash: 'dash' },
+                                    line: { color: 'rgba(34Señales BIS, 139, 34, 0.3)', width: 1, dash: 'dash' },
                                     name: 'SBP Normal'
                                 });
                                 
@@ -630,11 +1231,22 @@ def get_dashboard_html():
             }
             
             function loadEEGSpectrogram(caseId, timeLimit = 700) {
+                // Primero cargar espectrograma
                 fetch('/api/eeg/spectrogram/' + caseId + '?time_limit=' + timeLimit)
                     .then(r => r.json())
                     .then(data => {
                         if (data.spectrogram && data.spectrogram.bands) {
-                            renderEEGSpectrogram(caseId, data.spectrogram);
+                            // Ahora cargar BIS para superponerlo
+                            fetch('/api/bis/case/' + caseId + '/full?time_limit=' + timeLimit)
+                                .then(r => r.json())
+                                .then(bisData => {
+                                    // Renderizar con ambos datos
+                                    renderEEGSpectrogram(caseId, data.spectrogram, bisData.bis);
+                                })
+                                .catch(err => {
+                                    console.log("BIS no disponible para espectrograma");
+                                    renderEEGSpectrogram(caseId, data.spectrogram, null);
+                                });
                         } else {
                             document.getElementById('chart-spectrogram').innerHTML = '<p style="text-align: center; color: #999; padding: 40px;">Espectrograma EEG no disponible para este caso</p>';
                         }
@@ -645,7 +1257,7 @@ def get_dashboard_html():
                     });
             }
             
-            function renderEEGSpectrogram(caseId, spectroData) {
+            function renderEEGSpectrogram(caseId, spectroData, bisData) {
                 const zValues = spectroData.z;  // Matriz de energía normalizada
                 const frequencies = spectroData.frequencies;  // Eje Y (Hz)
                 const times = spectroData.time;  // Eje X (segundos)
@@ -687,8 +1299,11 @@ def get_dashboard_html():
                 // Convertir tiempos a MINUTOS (como en el notebook de referencia)
                 const timesMinutes = times.map(t => t / 60.0);
                 
+                // Array de traces (heatmap + BIS si está disponible)
+                const traces = [];
+                
                 // Crear trace de heatmap real por frecuencia
-                const trace = {
+                const heatmapTrace = {
                     z: zValues,
                     x: timesMinutes,  // Tiempo en MINUTOS
                     y: frequencies,
@@ -706,19 +1321,47 @@ def get_dashboard_html():
                     },
                     hovertemplate: '<b>Frecuencia:</b> %{y:.1f} Hz<br><b>Tiempo:</b> %{x:.2f} min<br><b>Potencia:</b> %{z:.3f}<extra></extra>'
                 };
+                traces.push(heatmapTrace);
+                
+                // 🎯 Agregar línea de BIS si está disponible
+                if (bisData && bisData.signals && bisData.signals['BIS/BIS']) {
+                    const bisSignal = bisData.signals['BIS/BIS'];
+                    if (bisSignal.time && bisSignal.time.length > 0) {
+                        // Convertir tiempo de BIS a minutos
+                        const bisTimeMinutes = bisSignal.time.map(t => t / 60.0);
+                        
+                        // 🎯 ESCALAR BIS de [0-100] a [0-40] para que quepa en el rango de frecuencias
+                        const bisScaled = bisSignal.values.map(v => (v / 100) * 40);
+                        
+                        traces.push({
+                            x: bisTimeMinutes,
+                            y: bisScaled,  // Valores escalados a 0-40
+                            type: 'scatter',
+                            mode: 'lines',
+                            name: 'BIS (escalado)',
+                            line: { color: '#ffffff', width: 3 },  // Blanco grueso para contrastar
+                            yaxis: 'y',  // Mismo eje que frecuencias
+                            hovertemplate: '<b>BIS:</b> %{customdata:.0f}<br><b>Tiempo:</b> %{x:.2f} min<extra></extra>',
+                            customdata: bisSignal.values  // Valores originales para el hover
+                        });
+                    }
+                }
                 
                 const layout = {
-                    title: 'Caso ' + caseId + ' - Espectrograma EEG en Tiempo-Frecuencia (Análisis de Ondas Cerebrales)',
+                    title: 'Caso ' + caseId + ' - Espectrograma EEG + BIS (Análisis de Ondas Cerebrales y Profundidad Anestésica)',
                     xaxis: { 
-                        title: 'Tiempo (minutos)',  // CAMBIO: minutos en lugar de segundos
-                        showgrid: true,
-                        gridcolor: 'rgba(200, 200, 200, 0.2)'
-                    },
-                    yaxis: { 
-                        title: 'Frecuencia (Hz)',
+                        title: 'Tiempo (minutos)',
                         showgrid: true,
                         gridcolor: 'rgba(200, 200, 200, 0.2)',
-                        zeroline: false
+                        domain: [0, 1]
+                    },
+                    yaxis: { 
+                        title: 'Frecuencia (Hz) | BIS escalado (0-40 Hz = 0-100 BIS)',
+                        showgrid: true,
+                        gridcolor: 'rgba(200, 200, 200, 0.2)',
+                        zeroline: false,
+                        domain: [0, 1],
+                        range: [0, 40]  // Rango fijo 0-40
                     },
                     margin: { l: 80, r: 100, t: 70, b: 60 },
                     height: 600,
@@ -728,13 +1371,30 @@ def get_dashboard_html():
                     annotations: annotations
                 };
                 
-                Plotly.newPlot('chart-spectrogram', [trace], layout);
+                Plotly.newPlot('chart-spectrogram', traces, layout);
             }
             
             function loadOrchestraChart(caseId, timeLimit = 700) {
+                const cacheKey = getCacheKey(caseId, timeLimit);
+                
+                // 🚀 Verificar caché primero
+                if (dataCache.orchestra[cacheKey]) {
+                    console.log('✓ Usando caché de Orchestra para caso ' + caseId);
+                    if (dataCache.orchestra[cacheKey].orchestra && dataCache.orchestra[cacheKey].orchestra.time) {
+                        renderOrchestraChart(caseId, dataCache.orchestra[cacheKey].orchestra);
+                    } else {
+                        document.getElementById('chart-orchestra').innerHTML = '<p style="text-align: center; color: #999; padding: 40px;">Datos Orchestra no disponibles para este caso</p>';
+                    }
+                    return;
+                }
+                
+                // Si no está en caché, hacer fetch
                 fetch('/api/orchestra/case/' + caseId + '/full?time_limit=' + timeLimit)
                     .then(r => r.json())
                     .then(orchestraData => {
+                        // 🚀 Guardar en caché
+                        dataCache.orchestra[cacheKey] = orchestraData;
+                        
                         if (orchestraData.orchestra && orchestraData.orchestra.time) {
                             renderOrchestraChart(caseId, orchestraData.orchestra);
                         } else {
@@ -923,6 +1583,9 @@ def get_dashboard_html():
                 };
                 
                 Plotly.newPlot('chart-orchestra', traces, layout);
+                
+                // 🏷️ Cargar anotaciones del caso después de renderizar todos los gráficos
+                setTimeout(() => renderStoredAnnotations(), 500);
             }
             
             // Cargar lista de casos disponibles (opcional, para info)
@@ -977,3 +1640,9 @@ def dashboard():
 def index():
     """Redirige al dashboard"""
     return '<meta http-equiv="refresh" content="0;url=/dashboard" />'
+# <div class="chart-container">
+#     <h3>🧠 Señales BIS (Monitoreo de Consciencia)</h3>
+#     <div class="chart-bis" id="chart-bis">
+#         <div class="loading">Cargando señales BIS...</div>
+#     </div>
+# </div>

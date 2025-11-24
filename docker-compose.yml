@@ -6,7 +6,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "5000:5000"
+      - "6700:6700"
     environment:
       - FLASK_ENV=production
       - FLASK_DEBUG=0

@@ -9,6 +9,7 @@ import logging
 from .config import PORT
 from .api_routes import api_bp
 from .dashboard import dashboard_bp
+from .annotations import annotations_bp
 
 # Configurar logging
 logging.basicConfig(
@@ -40,6 +41,7 @@ def create_app(config=None):
     # Registrar blueprints
     app.register_blueprint(api_bp)
     app.register_blueprint(dashboard_bp)
+    app.register_blueprint(annotations_bp)
     
     # Handler para errores
     @app.errorhandler(404)

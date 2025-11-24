@@ -50,11 +50,11 @@ if __name__ == '__main__':
     logger.info(f"🚀 Iniciando servidor en puerto {PORT}")
     logger.info(f"   📊 Dashboard: http://localhost:{PORT}/dashboard")
     logger.info(f"   📡 API Health: http://localhost:{PORT}/api/health")
-    
-    # Ejecutar en modo desarrollo
+
+    # Ejecutar en modo producción
     app.run(
         host='0.0.0.0',
         port=PORT,
-        debug=True,
-        use_reloader=True
+        debug=False,  # Desactivar modo debug
+        use_reloader=False  # Desactivar recargador automático
     )

@@ -138,9 +138,9 @@ def get_vitals_full(case_id):
         # Primero cargar HR
         hr_data = get_signal_cached(case_id, [HR_SIGNAL], time_limit=time_limit)
         
-        # Luego intentar cargar TODAS las presiones disponibles
-        all_signals = dict(hr_data['signals'])
-        available_pressure_sources = []
+        # Luego intentar cargar presiones
+        pressure_data = None
+        selected_option = None
         
         for option in PRESSURE_SIGNAL_OPTIONS:
             try:
@@ -162,16 +162,18 @@ def get_vitals_full(case_id):
                             break
                 
                 if has_valid_data:
-                    # Agregar TODAS las señales de esta fuente de presión
-                    all_signals.update(temp_data['signals'])
-                    available_pressure_sources.append(option['sbp'])
+                    pressure_data = temp_data
+                    selected_option = option
                     logger.info(f"✓ Presión encontrada para caso {case_id}: {option['sbp']}")
-                    # NO hacer break - continuar buscando más presiones
+                    break
             except Exception as e:
                 logger.debug(f"Opción de presión no disponible: {str(e)}")
                 continue
         
-        # Combinar HR y presiones en un solo objeto (ya está hecho arriba)
+        # Combinar HR y presiones en un solo objeto
+        all_signals = dict(hr_data['signals'])
+        if pressure_data:
+            all_signals.update(pressure_data['signals'])
         
         return jsonify({
             'case_id': case_id,
@@ -179,7 +181,7 @@ def get_vitals_full(case_id):
                 'time': hr_data['time'],
                 'signals': all_signals
             },
-            'pressure_sources': available_pressure_sources,  # Lista de todas las presiones disponibles
+            'pressure_source': selected_option['sbp'] if selected_option else None,
             'time_limit': time_limit
         }), 200
         
@@ -342,5 +344,90 @@ def get_orchestra_full(case_id: int):
         
     except Exception as e:
         logger.error(f"Error en get_orchestra_full: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+
+@api_bp.route('/patient/case/<int:case_id>', methods=['GET'])
+def get_patient_info(case_id):
+    """
+    Obtiene información demográfica y clínica del paciente
+    Incluye: edad, sexo, altura, peso, ASA, tipo de cirugía, etc.
+    """
+    try:
+        import vitaldb
+        
+        # Obtener información clínica del caso
+        clinical_info = {}
+        
+        try:
+            # Cargar información del caso desde VitalDB
+            # VitalDB provee información clínica a través de vitaldb.vital_recs
+            df = vitaldb.vital_recs
+            
+            if df is not None and not df.empty:
+                case_row = df[df['caseid'] == case_id]
+                
+                if not case_row.empty:
+                    case_data = case_row.iloc[0]
+                    
+                    # Extraer información disponible
+                    clinical_info = {
+                        'case_id': case_id,
+                        'age': int(case_data.get('age', 0)) if case_data.get('age') else None,
+                        'sex': str(case_data.get('sex', 'N/A')) if case_data.get('sex') else 'N/A',
+                        'height': float(case_data.get('height', 0)) if case_data.get('height') else None,
+                        'weight': float(case_data.get('weight', 0)) if case_data.get('weight') else None,
+                        'bmi': None,
+                        'asa': str(case_data.get('asa', 'N/A')) if case_data.get('asa') else 'N/A',
+                        'emop': str(case_data.get('emop', 'N/A')) if case_data.get('emop') else 'N/A',
+                        'optype': str(case_data.get('optype', 'N/A')) if case_data.get('optype') else 'N/A',
+                        'opname': str(case_data.get('opname', 'N/A')) if case_data.get('opname') else 'N/A',
+                        'department': str(case_data.get('department', 'N/A')) if case_data.get('department') else 'N/A',
+                        'approach': str(case_data.get('approach', 'N/A')) if case_data.get('approach') else 'N/A',
+                        'position': str(case_data.get('position', 'N/A')) if case_data.get('position') else 'N/A',
+                        'preop_dm': bool(case_data.get('preop_dm', False)) if case_data.get('preop_dm') is not None else False,
+                        'preop_htn': bool(case_data.get('preop_htn', False)) if case_data.get('preop_htn') is not None else False,
+                        'preop_pvd': bool(case_data.get('preop_pvd', False)) if case_data.get('preop_pvd') is not None else False
+                    }
+                    
+                    # Calcular BMI si altura y peso están disponibles
+                    if clinical_info['height'] and clinical_info['weight'] and clinical_info['height'] > 0:
+                        height_m = clinical_info['height'] / 100  # convertir cm a metros
+                        clinical_info['bmi'] = round(clinical_info['weight'] / (height_m ** 2), 1)
+                    
+                    logger.info(f"Información clínica obtenida para caso {case_id}")
+                    return jsonify({
+                        'success': True,
+                        'case_id': case_id,
+                        'patient_info': clinical_info
+                    }), 200
+                else:
+                    logger.warning(f"No se encontró información clínica para caso {case_id}")
+                    return jsonify({
+                        'success': False,
+                        'case_id': case_id,
+                        'message': 'Información clínica no disponible para este caso',
+                        'patient_info': {'case_id': case_id}
+                    }), 200
+            else:
+                logger.warning("No se pudo cargar la base de datos clínica de VitalDB")
+                return jsonify({
+                    'success': False,
+                    'case_id': case_id,
+                    'message': 'Base de datos clínica no disponible',
+                    'patient_info': {'case_id': case_id}
+                }), 200
+                
+        except Exception as e:
+            logger.error(f"Error al obtener información clínica: {str(e)}")
+            return jsonify({
+                'success': False,
+                'case_id': case_id,
+                'message': f'Error: {str(e)}',
+                'patient_info': {'case_id': case_id}
+            }), 200
+            
+    except Exception as e:
+        logger.error(f"Error en get_patient_info: {str(e)}")
         return jsonify({'error': str(e)}), 500
 

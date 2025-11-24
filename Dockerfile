@@ -30,11 +30,11 @@ ENV FLASK_APP=hr_api_server.py
 ENV FLASK_ENV=production
 
 # Puerto del servidor
-EXPOSE 5000
+EXPOSE 6700
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-    CMD python -c "import requests; requests.get('http://localhost:5000/api/health')"
+    CMD python -c "import requests; requests.get('http://localhost:6700/api/health')"
 
 # Comando de inicio
 CMD ["flask", "run", "--host=0.0.0.0"]
