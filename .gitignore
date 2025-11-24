@@ -66,3 +66,11 @@ temp/
 
 # UV
 .uv/
+
+# Environment variables
+.env
+
+# Data directories
+data/
+logs/
+backup_dev/
